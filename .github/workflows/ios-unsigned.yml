@@ -1,0 +1,32 @@
+name: iOS unsigned build
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build for iOS Simulator without signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          xcrun --sdk iphonesimulator --show-sdk-version
+          build_dir="$RUNNER_TEMP/itpass-ios-unsigned"
+          xcodebuild -project ios/ITpassApp.xcodeproj \
+            -target ITpassApp -configuration Debug -sdk iphonesimulator \
+            CONFIGURATION_BUILD_DIR="$build_dir" CODE_SIGNING_ALLOWED=NO build
+          app="$build_dir/ITpassApp.app"
+          test -x "$app/ITpassApp"
+          plutil -lint "$app/PrivacyInfo.xcprivacy"
+          reason="$(plutil -extract NSPrivacyAccessedAPITypes.0.NSPrivacyAccessedAPITypeReasons.0 raw "$app/PrivacyInfo.xcprivacy")"
+          test "$reason" = "CA92.1"
+          test -s "$app/Assets.car"
+          plutil -extract CFBundleIcons.CFBundlePrimaryIcon xml1 -o /dev/null "$app/Info.plist"
