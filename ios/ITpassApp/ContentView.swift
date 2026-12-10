@@ -1,7 +1,7 @@
 // ContentView.swift
 // ITパスポート試験対策（iOSアプリ版）メイン画面
 // 独学TODAY型の基本セット：一問一答ドリル、全問解説、チェック問題の復習。
-// モードは 分野別演習／ランダム演習／模擬試験／チェック問題の復習／間違えた問題の復習。
+// モードは 分野別演習／ランダム演習／分野混合演習／チェック問題の復習／間違えた問題の復習。
 
 import SwiftUI
 
@@ -18,17 +18,15 @@ enum QuizMode: Equatable {
         switch self {
         case .category(let c): return "\(c.rawValue) 演習"
         case .random: return "ランダム演習"
-        case .mock: return "模擬試験"
+        case .mock: return "分野混合演習"
         case .checkedReview: return "チェック問題の復習"
         case .wrongReview: return "間違えた問題の復習"
         }
     }
 
-    /// 模擬試験の目安時間（分）。本試験100問165分を20問に換算した約33分
-    var guideMinutes: Int? {
-        self == .mock ? 33 : nil
-    }
+    var showsElapsedTime: Bool { self == .mock }
 
+    @MainActor
     func makeQuestions(store: QuizStore) -> [Question] {
         switch self {
         case .category(let c):
@@ -52,6 +50,7 @@ enum QuizMode: Equatable {
 
 // MARK: - ホーム画面（モード選択＋成績）
 
+@MainActor
 struct ContentView: View {
     @StateObject private var store = QuizStore()
     @State private var showResetAlert = false
@@ -101,7 +100,7 @@ struct ContentView: View {
                         }
                     }
                     ProgressView(value: Double(s.correct), total: Double(max(s.attempts, 1)))
-                        .tint(s.attempts > 0 && Double(s.correct) / Double(s.attempts) < 0.6 ? .orange : .blue)
+                        .tint(.blue)
                 }
             }
 
@@ -113,7 +112,7 @@ struct ContentView: View {
                 statBox(value: "\(store.wrongQuestions.count)", label: "間違えた問題")
             }
 
-            Text("正答率が6割未満の分野は弱点です。本試験の合格には、総合評価点600点以上（1000点満点）に加えて、分野別評価点が全て300点以上であることも必要です。")
+            Text("分野ごとの正答率を比べて、復習したい分野を見つけましょう。")
                 .font(.caption)
                 .foregroundStyle(.secondary)
 
@@ -167,7 +166,7 @@ struct ContentView: View {
             NavigationLink {
                 QuizView(mode: .mock)
             } label: {
-                modeRow(title: "模擬試験（分野混合20問・目安33分）", systemImage: "timer")
+                modeRow(title: "分野混合演習（20問）", systemImage: "timer")
             }
 
             Divider()
@@ -205,6 +204,7 @@ struct ContentView: View {
 
 // MARK: - クイズ画面（一問一答）
 
+@MainActor
 struct QuizView: View {
     @EnvironmentObject private var store: QuizStore
     @Environment(\.dismiss) private var dismiss
@@ -238,7 +238,7 @@ struct QuizView: View {
             }
         }
         .onReceive(timer) { _ in
-            if mode.guideMinutes != nil && !finished {
+            if mode.showsElapsedTime && !finished {
                 elapsedSeconds += 1
             }
         }
@@ -289,8 +289,8 @@ struct QuizView: View {
                     .tint(.orange)
                 }
 
-                if let guide = mode.guideMinutes {
-                    Text("経過時間 \(elapsedSeconds / 60)分\(elapsedSeconds % 60)秒（目安は約\(guide)分）")
+                if mode.showsElapsedTime {
+                    Text("経過時間 \(elapsedSeconds / 60)分\(elapsedSeconds % 60)秒")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
@@ -401,22 +401,17 @@ struct QuizView: View {
 
                 Text("\(correctCount) ／ \(total) 問正解")
                     .font(.title.weight(.bold))
-                Text("正答率 \(Int(rate * 100))％")
+                Text("この演習の正答率 \(Int(rate * 100))％")
                     .font(.title3)
                     .foregroundStyle(.secondary)
 
-                Text(judgement(rate: rate))
-                    .font(.headline)
-                    .foregroundStyle(rate >= 0.6 ? .green : .orange)
-                    .multilineTextAlignment(.center)
-
-                if mode.guideMinutes != nil {
-                    Text("かかった時間：\(elapsedSeconds / 60)分\(elapsedSeconds % 60)秒（目安は約\(mode.guideMinutes ?? 0)分）")
+                if mode.showsElapsedTime {
+                    Text("かかった時間：\(elapsedSeconds / 60)分\(elapsedSeconds % 60)秒")
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
 
-                Text("※本試験の合否は、総合評価点（600点／1000点＝おおむね6割）など実際の得点で決まります。ここでの表示は学習の目安であり、合否を保証するものではありません。")
+                Text("この正答率は、このアプリで解いた問題の結果です。本試験の評価点や合否は判定しません。")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
@@ -429,15 +424,6 @@ struct QuizView: View {
         }
     }
 
-    private func judgement(rate: Double) -> String {
-        if rate >= 0.6 {
-            return "合格ラインの目安（6割）を超えています"
-        } else if rate >= 0.5 {
-            return "あと少しで6割の目安に届きます"
-        } else {
-            return "まずは基礎用語を固め直しましょう"
-        }
-    }
 }
 
 #Preview {

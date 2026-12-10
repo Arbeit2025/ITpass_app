@@ -2,6 +2,7 @@
 // ITパスポート試験対策：学習記録の状態管理と端末への保存（UserDefaults）
 // 問題ごとの正誤履歴、チェック（ブックマーク）した問題、分野別の成績を端末に保存する。
 
+import Combine
 import Foundation
 
 @MainActor
