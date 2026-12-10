@@ -7,7 +7,7 @@
 | 項目 | 入力案 |
 | --- | --- |
 | アプリ名 | ITパスポート対策ドリル |
-| サブタイトル | オリジナル60問と解説で一問一答 |
+| サブタイトル | オリジナル300問と解説で一問一答 |
 | 主言語・カテゴリ | 日本語／教育 |
 | キーワード | 資格勉強,試験対策,一問一答,四択クイズ,間違い復習,情報技術 |
 | 配信設定 | 日本を初回候補にする。無料・広告なし・アプリ内課金なし。審査承認と実際の公開を分けるため手動リリースを候補にする |
@@ -17,7 +17,7 @@
 
 説明文：
 
-> ITパスポート試験の基礎を、解説付きのオリジナル問題60問で学べる非公式の対策アプリです。ストラテジ系、マネジメント系、テクノロジ系を各20問収録しています。
+> ITパスポート試験の基礎を、解説付きのオリジナル問題300問で学べる非公式の対策アプリです。ストラテジ系、マネジメント系、テクノロジ系を各100問収録しています。
 >
 > 1問解くごとに正誤と解説を確認できます。分野別・ランダムの演習に取り組んだり、チェックした問題や、直近で間違えた問題を復習したりできます。分野別の正答率で、次に復習する分野を選べます。
 >
@@ -29,7 +29,7 @@
 
 - サポートページとプライバシーポリシーは同じサイトでも可。ページごとに公開HTTPSのリンクを確定し、プライベートブラウズと実機から開けることを確認する。非公開リポジトリでは代用しない。個人のメール・電話・住所は公開用に承認されたものだけを使う。非公開の審査連絡先は別欄。
 - プライバシーポリシーは対象アプリと運営者、端末内で保存するデータ（回答履歴・正誤・チェック）、利用目的、学習記録のリセット方法、問い合わせ先を明記する。サポートへの問い合わせでやり取りする情報がある場合は、アプリの学習データと区別して説明する。送信・計測・広告・SDKがないことを提出候補ビルドで確認してから「データ収集なし」を選択する。端末内保存の説明と `PrivacyInfo.xcprivacy` の同梱確認は別々に行う。
-- [IPAの2027年度見直し案内](https://www.ipa.go.jp/shiken/minaoshi/index.html)では分野の再編が予定されている。現行の3分野・60問で「2027年版」「最新制度完全対応」「本試験と同じ」などはうたわない。提出日と掲載期間に合わせて公式シラバスと問題・説明を見直す。演習正答率と、実試験の[評価点による合格基準](https://www3.jitec.ipa.go.jp/JitesCbt/html/about/range.html)を混同しない。
+- [IPAの2027年度見直し案内](https://www.ipa.go.jp/shiken/minaoshi/index.html)では分野の再編が予定されている。現行の3分野・300問で「2027年版」「最新制度完全対応」「本試験と同じ」などはうたわない。提出日と掲載期間に合わせて公式シラバスと問題・説明を見直す。演習正答率と、実試験の[評価点による合格基準](https://www3.jitec.ipa.go.jp/JitesCbt/html/about/range.html)を混同しない。
 
 ## App Review Information → Notes（英文案）
 
@@ -38,8 +38,8 @@
 > Hello App Review,
 >
 > 1. **Real-device demonstration:** {{verified reviewer-accessible recording link or supported attachment name}}. Recorded on {{physical device model}} running {{latest applicable public OS at submission}} using version 1.0, build {{build number}}. It starts from the Home Screen app icon and shows a practice question, answer feedback and explanation, bookmarking, reviewing missed questions, and reopening the app to see saved progress.
-> 2. **Purpose and audience:** This is an independent Japanese-language study app for learners preparing for the IT Passport Examination. It contains 60 practice questions across three topic areas, with explanations and review modes. Practice results do not represent official exam scores or predict an exam pass.
-> 3. **Access and steps:** No setup, sign-in, demo account, or sample files are required. On the home screen, select any topic under “演習モード,” choose an answer, then read the explanation shown below. Tap “チェック” to bookmark the question. Return to the home screen to open “チェック問題の復習” or “間違えた問題の復習” after bookmarking or answering incorrectly. “成績” shows practice accuracy by topic. Learning records are saved locally.
+> 2. **Purpose and audience:** This is an independent Japanese-language study app for learners preparing for the IT Passport Examination. It contains 300 practice questions across three topic areas (100 per area), with explanations and review modes. Practice results do not represent official exam scores or predict an exam pass.
+> 3. **Access and steps:** No setup, sign-in, demo account, or sample files are required. On the home screen, select a topic and a 20-question set under “演習モード,” choose an answer, then read the explanation shown below. Tap “チェック” to bookmark the question. Return to the home screen to open “チェック問題の復習” or “間違えた問題の復習” after bookmarking or answering incorrectly. “成績” shows practice accuracy by topic. Learning records are saved locally.
 > 4. **Services and technology:** The core learning features run fully offline. Questions are bundled in the app. The app is built with SwiftUI and uses Apple’s on-device UserDefaults to save study progress and bookmarks. No server, external content provider, analytics/advertising SDK, or account system is used in this build.
 > 5. **Regional differences:** The same Japanese interface, practice content, and features are used in all storefronts where the build is made available. No feature or content is enabled by region.
 > 6. **Rights and credentials:** This is an independent study aid and is not affiliated with or endorsed by the exam administrator. The bundled questions and explanations were created for this app; they are not reprints of IPA exam questions. The exam name identifies the subject studied; the app does not use IPA’s logo or official character. {{After checking rights to all other included material, list any relevant third-party material and documentation here, or explicitly state that none requiring authorization is included.}}
@@ -47,12 +47,12 @@
 >
 > Thank you.
 
-現行コードとREADMEの情報に基づく案であり、全60問・アイコン・説明・依存関係の権利を証明したものではない。素材ごとの出典と利用条件を提出ビルドで確認し、必要な資料は審査員が開ける形で用意する。確認できない場合に「許諾不要」とは書かない。録画未作成の状態で「添付済み」と書かない。Appleの個別返信で使える添付と初回の審査メモ・添付欄は同一とは限らないので、初回画面で渡せる方法を確認し、リンクの場合は権限を実際にテストする。
+現行コードとREADMEの情報に基づく案であり、全300問・アイコン・説明・依存関係の権利を証明したものではない。素材ごとの出典と利用条件を提出ビルドで確認し、必要な資料は審査員が開ける形で用意する。確認できない場合に「許諾不要」とは書かない。録画未作成の状態で「添付済み」と書かない。Appleの個別返信で使える添付と初回の審査メモ・添付欄は同一とは限らないので、初回画面で渡せる方法を確認し、リンクの場合は権限を実際にテストする。
 
 ## 画面収録：提出候補の実機で撮る
 
 1. 最新の一般公開OSを入れた実機に**提出対象と同じ**TestFlightビルドを入れる。モデル・OS・ビルド番号を記録。有効なスクリーン収録設定にし、個人通知や個人情報が映らないようにする。
-2. ホーム画面の青地・白文字のアイコンをタップして起動。初期画面→成績→演習モードを見せ、分野別演習を選ぶ。
+2. ホーム画面の青地・白文字のアイコンをタップして起動。初期画面→成績→演習モードを見せ、分野別演習を選び、20問のセットを一つ開く。
 3. 1問を意図的に間違え、正誤表示と「解説」が読めるところまで映す。「チェック」を押し、「チェック済み」を確認。必要なら次の問題も1つ解く。
 4. ホームに戻って「チェック問題の復習」を開く。続けて「間違えた問題の復習」を開き、対象問題を見せる。復習で正解すると直近の結果が更新されるので、保存の確認が終わるまで意図的に間違えた問題を正解し直さない。結果画面を撮るときは、対象が1問の復習を1問終えて「結果を見る」を押す。
 5. ホームの分野別成績を映す。アプリを終了して同じアイコンから開き直し、履歴・チェック・間違いの件数が残ることを示す。別の実機確認で、記録のリセットとプライバシーリンクも確認。
