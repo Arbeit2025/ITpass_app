@@ -66,11 +66,6 @@ struct ContentView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
-                    Text("ITパスポート試験対策のドリルアプリです。全\(itpassQuestions.count)問（ストラテジ系・マネジメント系・テクノロジ系の各100問）を一問一答形式で出題し、全問に解説が付きます。分野別演習は20問ずつのセットに分けて出題します。問題は全てオリジナルで、解いた記録とチェックした問題はこの端末に保存されます。")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-
                     statsCard
                     modeCard
                 }
