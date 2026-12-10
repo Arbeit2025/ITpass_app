@@ -8,15 +8,19 @@ import SwiftUI
 // MARK: - 出題モード
 
 enum QuizMode: Equatable {
-    case category(QuestionCategory)
+    /// 分野別演習は20問ずつのセット制（各分野100問＝5セット、セットは問題番号順）
+    case category(QuestionCategory, set: Int)
     case random
     case mock
     case checkedReview
     case wrongReview
 
+    /// 1セット当たりの問題数
+    static let categorySetSize = 20
+
     var title: String {
         switch self {
-        case .category(let c): return "\(c.rawValue) 演習"
+        case .category(let c, let set): return "\(c.rawValue) 演習 第\(set)セット"
         case .random: return "ランダム演習"
         case .mock: return "分野混合演習"
         case .checkedReview: return "チェック問題の復習"
@@ -29,8 +33,11 @@ enum QuizMode: Equatable {
     @MainActor
     func makeQuestions(store: QuizStore) -> [Question] {
         switch self {
-        case .category(let c):
-            return itpassQuestions.filter { $0.category == c }.shuffled()
+        case .category(let c, let set):
+            // 問題番号（IDの数字部分）順に並べ、セット番号の区間だけを取り出してからシャッフルする
+            let sorted = itpassQuestions.filter { $0.category == c }
+                .sorted { (Int($0.id.dropFirst()) ?? 0) < (Int($1.id.dropFirst()) ?? 0) }
+            return Array(sorted.dropFirst((set - 1) * QuizMode.categorySetSize).prefix(QuizMode.categorySetSize)).shuffled()
         case .random:
             return Array(itpassQuestions.shuffled().prefix(10))
         case .mock:
@@ -59,7 +66,7 @@ struct ContentView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 16) {
-                    Text("ITパスポート試験対策のドリルアプリです。全\(itpassQuestions.count)問（ストラテジ系・マネジメント系・テクノロジ系の各20問）を一問一答形式で出題し、全問に解説が付きます。問題は全てオリジナルで、解いた記録とチェックした問題はこの端末に保存されます。")
+                    Text("ITパスポート試験対策のドリルアプリです。全\(itpassQuestions.count)問（ストラテジ系・マネジメント系・テクノロジ系の各100問）を一問一答形式で出題し、全問に解説が付きます。分野別演習は20問ずつのセットに分けて出題します。問題は全てオリジナルで、解いた記録とチェックした問題はこの端末に保存されます。")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -150,10 +157,14 @@ struct ContentView: View {
                 .font(.headline)
 
             ForEach(QuestionCategory.allCases) { category in
-                NavigationLink {
-                    QuizView(mode: .category(category))
-                } label: {
-                    modeRow(title: "\(category.rawValue)（全20問）", systemImage: "doc.text.magnifyingglass")
+                let count = itpassQuestions.filter { $0.category == category }.count
+                let setCount = (count + QuizMode.categorySetSize - 1) / QuizMode.categorySetSize
+                ForEach(1...setCount, id: \.self) { set in
+                    NavigationLink {
+                        QuizView(mode: .category(category, set: set))
+                    } label: {
+                        modeRow(title: "\(category.rawValue) 第\(set)セット（\(QuizMode.categorySetSize)問）", systemImage: "doc.text.magnifyingglass")
+                    }
                 }
             }
 
