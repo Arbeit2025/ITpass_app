@@ -1,0 +1,16 @@
+{
+  "sourceLanguage" : "ja",
+  "strings" : {
+    "ITパスポート対策ドリル" : {
+      "localizations" : {
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ITパスポート対策ドリル"
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}
