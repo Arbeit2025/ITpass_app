@@ -46,6 +46,7 @@ jobs:
             CONFIGURATION_BUILD_DIR="$build_dir" CODE_SIGNING_ALLOWED=NO build
           app="$build_dir/ITpassApp.app"
           test -x "$app/ITpassApp"
+          test "$(plutil -extract UIUserInterfaceStyle raw "$app/Info.plist")" = "Light"
           plutil -lint "$app/PrivacyInfo.xcprivacy"
           reason="$(plutil -extract NSPrivacyAccessedAPITypes.0.NSPrivacyAccessedAPITypeReasons.0 raw "$app/PrivacyInfo.xcprivacy")"
           test "$reason" = "CA92.1"
@@ -60,4 +61,6 @@ jobs:
             -target ITpassApp -configuration Debug -sdk iphonesimulator \
             CONFIGURATION_BUILD_DIR="$build_dir" CODE_SIGNING_ALLOWED=NO \
             SWIFT_ACTIVE_COMPILATION_CONDITIONS=ITPASS_INTERNAL_PILOT build
-          test -x "$build_dir/ITpassApp.app/ITpassApp"
+          app="$build_dir/ITpassApp.app"
+          test -x "$app/ITpassApp"
+          test "$(plutil -extract UIUserInterfaceStyle raw "$app/Info.plist")" = "Light"
