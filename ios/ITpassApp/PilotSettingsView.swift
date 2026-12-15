@@ -117,6 +117,8 @@ struct PilotSettingsView: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .itpassScreenTheme()
             .navigationTitle("試行学習データ")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("閉じる") { dismiss() } } }

@@ -69,6 +69,8 @@ enum QuizMode: Equatable {
 
 @MainActor
 struct ContentView: View {
+    @Environment(\.colorScheme) private var colorScheme
+    private var palette: ITpassPalette { ITpassPalette(scheme: colorScheme) }
     @StateObject private var store = QuizStore()
     @StateObject private var studyLog = StudyLogSync()
     @Environment(\.scenePhase) private var scenePhase
@@ -91,6 +93,7 @@ struct ContentView: View {
                 }
                 .padding()
             }
+            .itpassScreenTheme()
             .navigationTitle("📘 ITパスポート対策")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -141,7 +144,7 @@ struct ContentView: View {
                         }
                     }
                     ProgressView(value: Double(s.correct), total: Double(max(s.attempts, 1)))
-                        .tint(.blue)
+                        .tint(palette.accent)
                 }
             }
 
@@ -170,7 +173,7 @@ struct ContentView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
+        .background(palette.card, in: RoundedRectangle(cornerRadius: 16))
     }
 
     private func statBox(value: String, label: String) -> some View {
@@ -180,7 +183,7 @@ struct ContentView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 8)
-        .background(Color(.systemBackground), in: RoundedRectangle(cornerRadius: 12))
+        .background(palette.inset, in: RoundedRectangle(cornerRadius: 12))
     }
 
     // MARK: モード選択カード
@@ -230,7 +233,7 @@ struct ContentView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
-        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 16))
+        .background(palette.card, in: RoundedRectangle(cornerRadius: 16))
     }
 
     private func modeRow(title: String, systemImage: String) -> some View {
@@ -251,6 +254,8 @@ struct ContentView: View {
 
 @MainActor
 struct QuizView: View {
+    @Environment(\.colorScheme) private var colorScheme
+    private var palette: ITpassPalette { ITpassPalette(scheme: colorScheme) }
     @EnvironmentObject private var store: QuizStore
     @EnvironmentObject private var studyLog: StudyLogSync
     @Environment(\.dismiss) private var dismiss
@@ -282,6 +287,7 @@ struct QuizView: View {
                 questionView(questions[index])
             }
         }
+        .itpassScreenTheme()
         .navigationTitle(mode.title)
         .navigationBarTitleDisplayMode(.inline)
         .onAppear {
@@ -327,7 +333,8 @@ struct QuizView: View {
                         .font(.caption.weight(.bold))
                         .padding(.horizontal, 8)
                         .padding(.vertical, 3)
-                        .background(Color.blue.opacity(0.15), in: Capsule())
+                        .foregroundStyle(palette.accent)
+                        .background(palette.inset, in: Capsule())
                     Spacer()
 #if ITPASS_INTERNAL_PILOT
                     if mode != .pilotTechnology { bookmarkButton(q) }
@@ -353,6 +360,8 @@ struct QuizView: View {
                 Text(q.text)
                     .font(.body.weight(.medium))
                     .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding()
+                    .background(palette.card, in: RoundedRectangle(cornerRadius: 12))
 
                 VStack(spacing: 10) {
                     ForEach(q.choices.indices, id: \.self) { i in
@@ -382,7 +391,7 @@ struct QuizView: View {
         }
         .buttonStyle(.bordered)
         .controlSize(.small)
-        .tint(.orange)
+        .tint(palette.bookmark)
     }
 
     private func choiceButton(q: Question, index i: Int) -> some View {
@@ -418,32 +427,36 @@ struct QuizView: View {
                     .multilineTextAlignment(.leading)
                 Spacer()
                 if answered && displayAnswer {
-                    Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
+                    Image(systemName: "checkmark.circle.fill").foregroundStyle(palette.correct)
+                        .accessibilityLabel(isSelected ? "選んだ正解" : "正解")
                 } else if answered && isSelected {
-                    Image(systemName: "xmark.circle.fill").foregroundStyle(.red)
+                    Image(systemName: "xmark.circle.fill").foregroundStyle(palette.incorrect)
+                        .accessibilityLabel("選んだ不正解")
                 }
             }
             .padding()
             .frame(maxWidth: .infinity, alignment: .leading)
+            .foregroundStyle(.primary)
             .background(choiceBackground(answered: answered, isAnswer: displayAnswer, isSelected: isSelected),
                         in: RoundedRectangle(cornerRadius: 12))
         }
         .buttonStyle(.plain)
         .disabled(answered)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     private func choiceBackground(answered: Bool, isAnswer: Bool, isSelected: Bool) -> Color {
-        guard answered else { return Color(.secondarySystemBackground) }
-        if isAnswer { return Color.green.opacity(0.18) }
-        if isSelected { return Color.red.opacity(0.15) }
-        return Color(.secondarySystemBackground)
+        guard answered else { return palette.card }
+        if isAnswer { return palette.correctFill }
+        if isSelected { return palette.incorrectFill }
+        return palette.card
     }
 
     private func explanationView(_ q: Question) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(selected == q.answerIndex ? "⭕ 正解です" : "❌ 不正解（正解は「\(["ア", "イ", "ウ", "エ"][q.answerIndex])」）")
                 .font(.headline)
-                .foregroundStyle(selected == q.answerIndex ? .green : .red)
+                .foregroundStyle(selected == q.answerIndex ? palette.correct : palette.incorrect)
 
             VStack(alignment: .leading, spacing: 4) {
                 Text("解説")
@@ -453,7 +466,7 @@ struct QuizView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding()
-            .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+            .background(palette.card, in: RoundedRectangle(cornerRadius: 12))
 
             Button {
                 if index + 1 < questions.count {
@@ -469,6 +482,7 @@ struct QuizView: View {
                     .padding(.vertical, 6)
             }
             .buttonStyle(.borderedProminent)
+            .tint(palette.action)
             .controlSize(.large)
         }
     }
@@ -481,9 +495,11 @@ struct QuizView: View {
                 Text(q.explanation).font(.subheadline)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding()
-                    .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+                    .background(palette.card, in: RoundedRectangle(cornerRadius: 12))
             } else {
-                Text(selected == q.answerIndex ? "正解です" : "不正解です").font(.headline)
+                Text(selected == q.answerIndex ? "正解です" : "不正解です")
+                    .font(.headline)
+                    .foregroundStyle(selected == q.answerIndex ? palette.correct : palette.incorrect)
                 Button("解説を開く") {
                     pilot.openExplanation(q, session: pilotSession)
                     pilotExplained = true
@@ -508,6 +524,7 @@ struct QuizView: View {
                 }
             }
             .buttonStyle(.borderedProminent)
+            .tint(palette.action)
             Text("正答率の表示は各問題の最初の回答を集計します。").font(.footnote).foregroundStyle(.secondary)
         }
     }
@@ -542,8 +559,12 @@ struct QuizView: View {
 
                 Button("モード選択に戻る") { dismiss() }
                     .buttonStyle(.borderedProminent)
+                    .tint(palette.action)
                     .controlSize(.large)
             }
+            .frame(maxWidth: .infinity)
+            .padding()
+            .background(palette.card, in: RoundedRectangle(cornerRadius: 16))
             .padding()
         }
     }
