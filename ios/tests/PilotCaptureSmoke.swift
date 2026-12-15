@@ -51,6 +51,31 @@ struct PilotCaptureSmoke {
                 precondition(UUID(uuidString: value) != nil && value == value.lowercased())
             }
         }
+        precondition(CommandLine.arguments.count == 2, "Pass the shared synthetic fixture")
+        let fixtureURL = URL(fileURLWithPath: CommandLine.arguments[1])
+        let fixtureData = try Data(contentsOf: fixtureURL)
+        let fixed = try JSONSerialization.jsonObject(with: fixtureData) as! [String: Any]
+        precondition(Set(fixed.keys) == Set(object.keys))
+        precondition((fixed["format"] as? String) == (object["format"] as? String))
+        precondition((fixed["version"] as? Int) == (object["version"] as? Int))
+        let fixedEvents = fixed["events"] as! [[String: Any]]
+        precondition(fixedEvents.count == events.count)
+        for (left, right) in zip(events, fixedEvents) {
+            precondition(Set(left.keys) == Set(right.keys))
+            precondition((left["kind"] as? String) == (right["kind"] as? String))
+            precondition((left["category"] as? String) == (right["category"] as? String))
+            precondition((left["correct"] as? Bool) == (right["correct"] as? Bool))
+        }
+        for i in events.indices {
+            for j in events.indices {
+                for key in ["id", "item", "session"] {
+                    let fixedValue = fixedEvents[i][key] as! String
+                    precondition(UUID(uuidString: fixedValue) != nil)
+                    precondition((events[i][key] as! String == events[j][key] as! String)
+                                 == (fixedValue == fixedEvents[j][key] as! String))
+                }
+            }
+        }
         let onDisk = try Data(contentsOf: storage.url)
         let diskText = String(decoding: onDisk, as: UTF8.self)
         precondition(!diskText.contains(question), "Raw question ID is not saved")

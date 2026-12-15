@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
@@ -33,7 +33,7 @@ jobs:
           swiftc -swift-version 5 -parse-as-library -D ITPASS_INTERNAL_PILOT \
             ios/ITpassApp/PilotCapture.swift ios/tests/PilotCaptureSmoke.swift \
             -o "$RUNNER_TEMP/pilot-capture-smoke"
-          "$RUNNER_TEMP/pilot-capture-smoke"
+          "$RUNNER_TEMP/pilot-capture-smoke" "ios/tests/fixtures/studylog-itpass-pilot.v1.json"
       - name: Build for iOS Simulator without signing
         shell: bash
         run: |
