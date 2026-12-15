@@ -12,6 +12,11 @@ on:
         required: true
         default: false
         type: boolean
+      enable_studylog_pilot:
+        description: Include the opt-in offline Studylog pilot in this internal build
+        required: true
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -35,6 +40,7 @@ jobs:
         shell: bash
         env:
           BUILD_NUMBER: ${{ inputs.build_number }}
+          PILOT_ENABLED: ${{ inputs.enable_studylog_pilot }}
         run: |
           set -euo pipefail
           if [[ ! "$BUILD_NUMBER" =~ ^[1-9][0-9]{0,3}$ ]]; then
@@ -50,6 +56,8 @@ jobs:
           fi
           # This override is limited to the internal beta archive; the Xcode project is unchanged.
           readonly beta_version='1.0.2'
+          pilot_conditions=''
+          if [[ "$PILOT_ENABLED" == 'true' ]]; then pilot_conditions='ITPASS_INTERNAL_PILOT'; fi
           xcodebuild archive \
             -project ios/ITpassApp.xcodeproj \
             -scheme ITpassApp \
@@ -59,6 +67,7 @@ jobs:
             -archivePath "$RUNNER_TEMP/ITpassApp.xcarchive" \
             CODE_SIGNING_ALLOWED=NO \
             MARKETING_VERSION="$beta_version" \
+            SWIFT_ACTIVE_COMPILATION_CONDITIONS="$pilot_conditions" \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
 
           app="$RUNNER_TEMP/ITpassApp.xcarchive/Products/Applications/ITpassApp.app"

@@ -14,6 +14,9 @@ enum QuizMode: Equatable {
     case mock
     case checkedReview
     case wrongReview
+#if ITPASS_INTERNAL_PILOT
+    case pilotTechnology
+#endif
 
     /// 1セット当たりの問題数
     static let categorySetSize = 20
@@ -25,6 +28,9 @@ enum QuizMode: Equatable {
         case .mock: return "分野混合演習"
         case .checkedReview: return "チェック問題の復習"
         case .wrongReview: return "間違えた問題の復習"
+#if ITPASS_INTERNAL_PILOT
+        case .pilotTechnology: return "技術分野・試行演習"
+#endif
         }
     }
 
@@ -51,6 +57,10 @@ enum QuizMode: Equatable {
             return store.checkedQuestions.shuffled()
         case .wrongReview:
             return store.wrongQuestions.shuffled()
+#if ITPASS_INTERNAL_PILOT
+        case .pilotTechnology:
+            return Array(itpassQuestions.filter { $0.category == .technology }.shuffled().prefix(10))
+#endif
         }
     }
 }
@@ -64,6 +74,10 @@ struct ContentView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var showStudyLog = false
     @State private var showResetAlert = false
+#if ITPASS_INTERNAL_PILOT
+    @StateObject private var pilot = PilotCaptureStore()
+    @State private var showPilot = false
+#endif
 
     var body: some View {
         NavigationStack {
@@ -71,6 +85,9 @@ struct ContentView: View {
                 VStack(spacing: 16) {
                     statsCard
                     modeCard
+#if ITPASS_INTERNAL_PILOT
+                    Button("内部テスト：試行学習データ") { showPilot = true }.buttonStyle(.bordered)
+#endif
                 }
                 .padding()
             }
@@ -87,6 +104,12 @@ struct ContentView: View {
         }
         .environmentObject(store)
         .environmentObject(studyLog)
+#if ITPASS_INTERNAL_PILOT
+        .environmentObject(pilot)
+        .sheet(isPresented: $showPilot) {
+            PilotSettingsView().environmentObject(pilot).environmentObject(store).environmentObject(studyLog)
+        }
+#endif
         .sheet(isPresented: $showStudyLog) { StudyLogSettingsView().environmentObject(studyLog) }
         .task(id: scenePhase) {
             if scenePhase == .active { await studyLog.syncNow() }
@@ -240,6 +263,12 @@ struct QuizView: View {
     @State private var correctCount = 0
     @State private var finished = false
     @State private var elapsedSeconds = 0
+#if ITPASS_INTERNAL_PILOT
+    @EnvironmentObject private var pilot: PilotCaptureStore
+    @State private var pilotSession = UUID()
+    @State private var pilotExplained = false
+    @State private var pilotFirstAnswer = true
+#endif
 
     private let timer = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
@@ -300,18 +329,19 @@ struct QuizView: View {
                         .padding(.vertical, 3)
                         .background(Color.blue.opacity(0.15), in: Capsule())
                     Spacer()
-                    Button {
-                        store.toggleCheck(questionID: q.id)
-                    } label: {
-                        Label(store.isChecked(q.id) ? "チェック済み" : "チェック",
-                              systemImage: store.isChecked(q.id) ? "bookmark.fill" : "bookmark")
-                            .font(.caption)
-                    }
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
-                    .tint(.orange)
+#if ITPASS_INTERNAL_PILOT
+                    if mode != .pilotTechnology { bookmarkButton(q) }
+#else
+                    bookmarkButton(q)
+#endif
                 }
 
+#if ITPASS_INTERNAL_PILOT
+                if mode == .pilotTechnology && !pilot.canStart {
+                    Text("試行記録の保存は停止しました。これ以降は書き出しに入りません。")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+#endif
                 if mode.showsElapsedTime {
                     Text("経過時間 \(elapsedSeconds / 60)分\(elapsedSeconds % 60)秒")
                         .font(.caption)
@@ -331,21 +361,51 @@ struct QuizView: View {
                 }
 
                 if selected != nil {
+#if ITPASS_INTERNAL_PILOT
+                    if mode == .pilotTechnology { pilotFeedback(q) } else { explanationView(q) }
+#else
                     explanationView(q)
+#endif
                 }
             }
             .padding()
         }
     }
 
+    private func bookmarkButton(_ q: Question) -> some View {
+        Button {
+            store.toggleCheck(questionID: q.id)
+        } label: {
+            Label(store.isChecked(q.id) ? "チェック済み" : "チェック",
+                  systemImage: store.isChecked(q.id) ? "bookmark.fill" : "bookmark")
+                .font(.caption)
+        }
+        .buttonStyle(.bordered)
+        .controlSize(.small)
+        .tint(.orange)
+    }
+
     private func choiceButton(q: Question, index i: Int) -> some View {
         let answered = selected != nil
         let isAnswer = i == q.answerIndex
         let isSelected = selected == i
+#if ITPASS_INTERNAL_PILOT
+        let displayAnswer = isAnswer && (mode != .pilotTechnology || pilotExplained || selected == q.answerIndex)
+#else
+        let displayAnswer = isAnswer
+#endif
         return Button {
             guard selected == nil else { return }
             selected = i
             let correct = i == q.answerIndex
+#if ITPASS_INTERNAL_PILOT
+            if mode == .pilotTechnology {
+                if pilotFirstAnswer && correct { correctCount += 1 }
+                pilotFirstAnswer = false
+                pilot.answer(q, session: pilotSession, correct: correct)
+                return
+            }
+#endif
             if correct { correctCount += 1 }
             store.record(questionID: q.id, correct: correct)
             studyLog.record(correct: correct)
@@ -357,7 +417,7 @@ struct QuizView: View {
                     .font(.body)
                     .multilineTextAlignment(.leading)
                 Spacer()
-                if answered && isAnswer {
+                if answered && displayAnswer {
                     Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
                 } else if answered && isSelected {
                     Image(systemName: "xmark.circle.fill").foregroundStyle(.red)
@@ -365,7 +425,7 @@ struct QuizView: View {
             }
             .padding()
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(choiceBackground(answered: answered, isAnswer: isAnswer, isSelected: isSelected),
+            .background(choiceBackground(answered: answered, isAnswer: displayAnswer, isSelected: isSelected),
                         in: RoundedRectangle(cornerRadius: 12))
         }
         .buttonStyle(.plain)
@@ -412,6 +472,46 @@ struct QuizView: View {
             .controlSize(.large)
         }
     }
+
+#if ITPASS_INTERNAL_PILOT
+    private func pilotFeedback(_ q: Question) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if pilotExplained {
+                Text("解説").font(.headline)
+                Text(q.explanation).font(.subheadline)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding()
+                    .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 12))
+            } else {
+                Text(selected == q.answerIndex ? "正解です" : "不正解です").font(.headline)
+                Button("解説を開く") {
+                    pilot.openExplanation(q, session: pilotSession)
+                    pilotExplained = true
+                }
+                .buttonStyle(.bordered)
+            }
+            if selected != q.answerIndex {
+                Button("同じ問題にもう一度答える") {
+                    selected = nil
+                    pilotExplained = false
+                }
+                .buttonStyle(.bordered)
+            }
+            Button(index + 1 < questions.count ? "次の問題へ" : "結果を見る") {
+                if index + 1 < questions.count {
+                    index += 1
+                    selected = nil
+                    pilotExplained = false
+                    pilotFirstAnswer = true
+                } else {
+                    finished = true
+                }
+            }
+            .buttonStyle(.borderedProminent)
+            Text("正答率の表示は各問題の最初の回答を集計します。").font(.footnote).foregroundStyle(.secondary)
+        }
+    }
+#endif
 
     // MARK: 結果表示
 
