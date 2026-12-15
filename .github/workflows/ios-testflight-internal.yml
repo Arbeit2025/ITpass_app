@@ -4,11 +4,16 @@ on:
   workflow_dispatch:
     inputs:
       build_number:
-        description: A new unused iOS build number for version 1.0 (1–9999)
+        description: A new unused iOS build number for internal beta version 1.0.2 (1–9999)
         required: true
         type: string
       confirm_internal_upload:
         description: Upload this build to Apple for internal TestFlight only
+        required: true
+        default: false
+        type: boolean
+      enable_studylog_pilot:
+        description: Include the opt-in offline Studylog pilot in this internal build
         required: true
         default: false
         type: boolean
@@ -35,6 +40,7 @@ jobs:
         shell: bash
         env:
           BUILD_NUMBER: ${{ inputs.build_number }}
+          PILOT_ENABLED: ${{ inputs.enable_studylog_pilot }}
         run: |
           set -euo pipefail
           if [[ ! "$BUILD_NUMBER" =~ ^[1-9][0-9]{0,3}$ ]]; then
@@ -48,19 +54,27 @@ jobs:
             echo "::error::The iOS 27 SDK or newer is required."
             exit 1
           fi
+          # This override is limited to the internal beta archive; the Xcode project is unchanged.
+          readonly beta_version='1.0.2'
+          pilot_conditions=''
+          if [[ "$PILOT_ENABLED" == 'true' ]]; then pilot_conditions='ITPASS_INTERNAL_PILOT'; fi
           xcodebuild archive \
             -project ios/ITpassApp.xcodeproj \
             -scheme ITpassApp \
             -configuration Release \
+            -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/ITpassApp.xcarchive" \
             CODE_SIGNING_ALLOWED=NO \
+            MARKETING_VERSION="$beta_version" \
+            SWIFT_ACTIVE_COMPILATION_CONDITIONS="$pilot_conditions" \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
 
           app="$RUNNER_TEMP/ITpassApp.xcarchive/Products/Applications/ITpassApp.app"
           test -x "$app/ITpassApp"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")" = 'com.arbeit.itpass'
-          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Info.plist")" = '1.0'
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Info.plist")" = "$beta_version"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleSupportedPlatforms:0' "$app/Info.plist")" = 'iPhoneOS'
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Info.plist")" = "$BUILD_NUMBER"
           test "$(/usr/libexec/PlistBuddy -c 'Print :NSPrivacyAccessedAPITypes:0:NSPrivacyAccessedAPIType' "$app/PrivacyInfo.xcprivacy")" = 'NSPrivacyAccessedAPICategoryUserDefaults'
           test "$(/usr/libexec/PlistBuddy -c 'Print :NSPrivacyAccessedAPITypes:0:NSPrivacyAccessedAPITypeReasons:0' "$app/PrivacyInfo.xcprivacy")" = 'CA92.1'

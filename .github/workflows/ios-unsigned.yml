@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
@@ -34,6 +34,14 @@ jobs:
               -o "$RUNNER_TEMP/studylog-contract-smoke"
             "$RUNNER_TEMP/studylog-contract-smoke"
           done
+      - name: Test internal pilot record and export without networking
+        shell: bash
+        run: |
+          set -euo pipefail
+          swiftc -swift-version 5 -parse-as-library -D ITPASS_INTERNAL_PILOT \
+            ios/ITpassApp/PilotCapture.swift ios/tests/PilotCaptureSmoke.swift \
+            -o "$RUNNER_TEMP/pilot-capture-smoke"
+          "$RUNNER_TEMP/pilot-capture-smoke" "ios/tests/fixtures/studylog-itpass-pilot.v1.json"
       - name: Build for iOS Simulator without signing
         shell: bash
         run: |
@@ -46,11 +54,25 @@ jobs:
             CONFIGURATION_BUILD_DIR="$build_dir" CODE_SIGNING_ALLOWED=NO build
           app="$build_dir/ITpassApp.app"
           test -x "$app/ITpassApp"
+          test "$(plutil -extract UIUserInterfaceStyle raw "$app/Info.plist")" = "Light"
           plutil -lint "$app/PrivacyInfo.xcprivacy"
           reason="$(plutil -extract NSPrivacyAccessedAPITypes.0.NSPrivacyAccessedAPITypeReasons.0 raw "$app/PrivacyInfo.xcprivacy")"
           test "$reason" = "CA92.1"
           test -s "$app/Assets.car"
           plutil -extract CFBundleIcons.CFBundlePrimaryIcon xml1 -o /dev/null "$app/Info.plist"
+      - name: Compile opt-in pilot UI in an unsigned simulator build
+        shell: bash
+        run: |
+          set -euo pipefail
+          build_dir="$RUNNER_TEMP/itpass-ios-pilot-unsigned"
+          xcodebuild -project ios/ITpassApp.xcodeproj \
+            -target ITpassApp -configuration Debug -sdk iphonesimulator \
+            CONFIGURATION_BUILD_DIR="$build_dir" CODE_SIGNING_ALLOWED=NO \
+            SWIFT_ACTIVE_COMPILATION_CONDITIONS=ITPASS_INTERNAL_PILOT build
+          app="$build_dir/ITpassApp.app"
+          test -x "$app/ITpassApp"
+          test "$(plutil -extract UIUserInterfaceStyle raw "$app/Info.plist")" = "Light"
+
       - name: Verify Debug-only staging setting in the packaged app
         shell: bash
         run: |
@@ -65,3 +87,4 @@ jobs:
           info="$build_dir/ITpassApp.app/Info.plist"
           test "$(plutil -extract STUDYLOG_SYNC_STAGING_BASE_URL raw "$info")" = 'https://staging.example.test'
           test "$(plutil -extract CFBundleIdentifier raw "$info")" = 'com.example.itpass.staging'
+          test "$(plutil -extract UIUserInterfaceStyle raw "$info")" = "Light"

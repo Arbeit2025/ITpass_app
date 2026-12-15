@@ -6,6 +6,8 @@
 	<string>$(STUDYLOG_SYNC_STAGING_BASE_URL)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>UIUserInterfaceStyle</key>
+	<string>Light</string>
 	<key>UILaunchScreen</key>
 	<dict/>
 </dict>

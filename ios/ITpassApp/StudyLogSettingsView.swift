@@ -65,6 +65,8 @@ struct StudyLogSettingsView: View {
                     Section("連携メッセージ") { Text(sync.status) }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .itpassScreenTheme()
             .navigationTitle("Studylog連携")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
