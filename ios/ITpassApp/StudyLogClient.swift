@@ -26,7 +26,7 @@ struct StudyLogAttempt: Codable, Identifiable {
 }
 
 enum StudyLogError: Error, Equatable {
-    case credential, invalidResponse, unauthorized
+    case credential, invalidResponse, unauthorized, configuration
 }
 
 // Do not forward Authorization headers to redirected URLs.
@@ -42,9 +42,22 @@ private final class StudyLogNoRedirect: NSObject, URLSessionTaskDelegate, @unche
 struct StudyLogClient {
     private struct Attempts: Encodable { let attempts: [StudyLogAttempt] }
     private struct Goal: Encodable { let questions: Int; let revision: Int }
+    private static let published = "https://studylog1.onrender.com"
+    static var isStaging: Bool {
+        #if DEBUG && STUDYLOG_SYNC_STAGING
+        true
+        #else
+        false
+        #endif
+    }
+
+    let origin: URL?
+    var storageSuffix: String? { Self.isStaging ? origin?.host : nil }
     private let send: (URLRequest) async throws -> (Data, URLResponse)
 
-    init(send: @escaping (URLRequest) async throws -> (Data, URLResponse) = { request in
+    init(stagingValue: String? = Bundle.main.object(forInfoDictionaryKey: "STUDYLOG_SYNC_STAGING_BASE_URL") as? String,
+         bundleIdentifier: String? = Bundle.main.bundleIdentifier,
+         send: @escaping (URLRequest) async throws -> (Data, URLResponse) = { request in
         let config = URLSessionConfiguration.ephemeral
         config.httpShouldSetCookies = false
         config.urlCache = nil
@@ -53,13 +66,42 @@ struct StudyLogClient {
         let session = URLSession(configuration: config, delegate: StudyLogNoRedirect(), delegateQueue: nil)
         defer { session.finishTasksAndInvalidate() }
         return try await session.data(for: request)
-    }) { self.send = send }
+    }) {
+        self.send = send
+        #if DEBUG && STUDYLOG_SYNC_STAGING
+        // A separate identity prevents an internal build from overwriting the
+        // installed public app or picking up any of its credentials.
+        guard let bundleIdentifier, !bundleIdentifier.isEmpty,
+              bundleIdentifier.lowercased() != "com.arbeit.itpass" else {
+            origin = nil
+            return
+        }
+        origin = Self.stagingOrigin(stagingValue)
+        #else
+        origin = URL(string: Self.published)
+        #endif
+    }
+
+    private static func stagingOrigin(_ value: String?) -> URL? {
+        guard let value, value.utf8.count <= 300,
+              value == value.trimmingCharacters(in: .whitespacesAndNewlines),
+              value.hasPrefix("https://"),
+              let parsed = URLComponents(string: value),
+              parsed.scheme == "https", parsed.user == nil, parsed.password == nil,
+              parsed.port == nil, parsed.query == nil, parsed.fragment == nil,
+              parsed.percentEncodedPath.isEmpty || parsed.percentEncodedPath == "/",
+              let host = parsed.host?.lowercased(), host != URL(string: published)?.host,
+              host.count <= 253,
+              host.range(of: #"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*\.[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$"#,
+                         options: .regularExpression) != nil,
+              value == "https://" + host || value == "https://" + host + "/" else { return nil }
+        return URL(string: "https://" + host)
+    }
 
     private func request(_ path: String, method: String, token: String, body: Data? = nil,
                          allowsConflict: Bool = false) async throws -> (StudyLogState, Bool) {
-        guard let url = URL(string: "https://studylog1.onrender.com/api/itpass/v1/" + path) else {
-            throw StudyLogError.invalidResponse
-        }
+        guard let origin else { throw StudyLogError.configuration }
+        let url = ["api", "itpass", "v1", path].reduce(origin) { $0.appendingPathComponent($1) }
         var request = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData)
         request.httpMethod = method
         request.httpBody = body
@@ -89,4 +131,3 @@ struct StudyLogClient {
         return try await request("attempts", method: "POST", token: token, body: data).0
     }
 }
-

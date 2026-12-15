@@ -42,8 +42,8 @@ struct StudyLogSettingsView: View {
                     }
                 } else {
                     Section("連携を開始") {
-                        if let url = URL(string: "https://studylog1.onrender.com") {
-                            Link("Studylog Webを開く", destination: url)
+                        if let url = sync.webURL {
+                            Link(sync.isStaging ? "テスト用Studylog Webを開く" : "Studylog Webを開く", destination: url)
                         }
                         Text("Studylog WebでITパスポート専用トークンを発行して貼り付けてください。")
                         SecureField("ITパスポート専用トークン", text: $token)
@@ -55,9 +55,9 @@ struct StudyLogSettingsView: View {
                             token = ""
                             Task { await sync.connect(rawToken: value) }
                         }
-                        .disabled(!consent || token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || sync.busy)
+                        .disabled(sync.webURL == nil || !consent || token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || sync.busy)
                         Button("端末に残った連携データを消去", role: .destructive) { showDisconnect = true }
-                            .disabled(sync.busy)
+                            .disabled(sync.busy || sync.webURL == nil)
                     }
                 }
                 if sync.busy { ProgressView() }

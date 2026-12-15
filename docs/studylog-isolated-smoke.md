@@ -1,0 +1,7 @@
+# ITpass / Studylog isolated smoke build
+
+This mode is **not** a submission, external beta, or public build. Ordinary Debug and Release builds keep their existing Studylog service and storage. Release ignores the staging flag unless deliberately recompiled as Debug. Public builds do not use the Debug plist.
+
+For local developer validation, use the Debug configuration, an independently provisioned **test bundle identifier**, and add `-D STUDYLOG_SYNC_STAGING` to the target's other Swift flags. Set the build setting `STUDYLOG_SYNC_STAGING_BASE_URL` to your approved staging deployment's bare HTTPS origin; configure it locally, never in the repository or a command that publishes credentials. The build fails closed at runtime with no transport if the origin is missing, malformed, equals the published host, or the bundle identifier equals the public app. An example origin for offline tests is `https://staging.example.test` (not a live service).
+
+Use the staging link from Settings, a synthetic Studylog account and a key issued by that environment. Staging keys/pending actions are segregated by host and separately from the public namespace. Test a goal edit in each direction, an answer synced once after retry, and key revocation. The app does not accept redirects. Build and enrollment for any Apple-managed distribution are separate actions; do not submit, sign for distribution, or upload as part of this change.
