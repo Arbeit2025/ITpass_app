@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v7
@@ -26,6 +26,14 @@ jobs:
             ios/ITpassApp/StudyLogClient.swift ios/tests/StudyLogContractSmoke.swift \
             -o "$RUNNER_TEMP/studylog-contract-smoke"
           "$RUNNER_TEMP/studylog-contract-smoke"
+      - name: Test internal pilot record and export without networking
+        shell: bash
+        run: |
+          set -euo pipefail
+          swiftc -swift-version 5 -parse-as-library -D ITPASS_INTERNAL_PILOT \
+            ios/ITpassApp/PilotCapture.swift ios/tests/PilotCaptureSmoke.swift \
+            -o "$RUNNER_TEMP/pilot-capture-smoke"
+          "$RUNNER_TEMP/pilot-capture-smoke" "ios/tests/fixtures/studylog-itpass-pilot.v1.json"
       - name: Build for iOS Simulator without signing
         shell: bash
         run: |
@@ -43,3 +51,13 @@ jobs:
           test "$reason" = "CA92.1"
           test -s "$app/Assets.car"
           plutil -extract CFBundleIcons.CFBundlePrimaryIcon xml1 -o /dev/null "$app/Info.plist"
+      - name: Compile opt-in pilot UI in an unsigned simulator build
+        shell: bash
+        run: |
+          set -euo pipefail
+          build_dir="$RUNNER_TEMP/itpass-ios-pilot-unsigned"
+          xcodebuild -project ios/ITpassApp.xcodeproj \
+            -target ITpassApp -configuration Debug -sdk iphonesimulator \
+            CONFIGURATION_BUILD_DIR="$build_dir" CODE_SIGNING_ALLOWED=NO \
+            SWIFT_ACTIVE_COMPILATION_CONDITIONS=ITPASS_INTERNAL_PILOT build
+          test -x "$build_dir/ITpassApp.app/ITpassApp"
