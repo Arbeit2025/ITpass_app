@@ -3,14 +3,15 @@ import Foundation
 import Security
 
 private enum StudyLogKeychain {
-    private static let query: [String: Any] = [
-        kSecClass as String: kSecClassGenericPassword,
-        kSecAttrService as String: "com.arbeit.itpass.studylog",
-        kSecAttrAccount as String: "itpass-sync-token"
-    ]
+    private static func query(_ suffix: String?) -> [String: Any] { [
 
-    static func read() throws -> String? {
-        var request = query
+        kSecClass as String: kSecClassGenericPassword,
+        kSecAttrService as String: "com.arbeit.itpass.studylog" + (suffix.map { ".staging." + $0 } ?? ""),
+        kSecAttrAccount as String: "itpass-sync-token"
+    ] }
+
+    static func read(_ suffix: String?) throws -> String? {
+        var request = query(suffix)
         request[kSecReturnData as String] = true
         request[kSecMatchLimit as String] = kSecMatchLimitOne
         var result: CFTypeRef?
@@ -21,15 +22,15 @@ private enum StudyLogKeychain {
         return token
     }
 
-    static func add(_ token: String) throws {
-        var request = query
+    static func add(_ token: String, suffix: String?) throws {
+        var request = query(suffix)
         request[kSecValueData as String] = Data(token.utf8)
         request[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
         guard SecItemAdd(request as CFDictionary, nil) == errSecSuccess else { throw StudyLogError.credential }
     }
 
-    static func remove() throws {
-        let status = SecItemDelete(query as CFDictionary)
+    static func remove(_ suffix: String?) throws {
+        let status = SecItemDelete(query(suffix) as CFDictionary)
         guard status == errSecSuccess || status == errSecItemNotFound else { throw StudyLogError.credential }
     }
 }
@@ -47,13 +48,23 @@ final class StudyLogSync: ObservableObject {
     private var queue: [StudyLogAttempt] = []
     private var queueReady = false
     private var startingUp = true
-    private let outbox = URL.applicationSupportDirectory
-        .appending(path: "StudyLogSync", directoryHint: .isDirectory)
-        .appending(path: "outbox.json", directoryHint: .notDirectory)
+    var webURL: URL? { client.origin }
+    var isStaging: Bool { StudyLogClient.isStaging }
+
+    private var outbox: URL {
+        let directory = client.storageSuffix.map { "StudyLogSync-Staging-" + $0 } ?? "StudyLogSync"
+        return URL.applicationSupportDirectory
+            .appending(path: directory, directoryHint: .isDirectory)
+            .appending(path: "outbox.json", directoryHint: .notDirectory)
+    }
 
     init() {
+        guard client.origin != nil else {
+            status = "テスト用の接続先が設定されていないか無効です。同期は無効です。"
+            return
+        }
         do {
-            token = try StudyLogKeychain.read()
+            token = try StudyLogKeychain.read(client.storageSuffix)
             linked = token != nil
             if token == nil {
                 // A previous disconnect may have ended before removing the file.
@@ -80,7 +91,7 @@ final class StudyLogSync: ObservableObject {
         defer { busy = false }
         do {
             let remote = try await client.state(token: candidate)
-            try StudyLogKeychain.add(candidate)
+            try StudyLogKeychain.add(candidate, suffix: client.storageSuffix)
             token = candidate
             linked = true
             state = remote
@@ -89,9 +100,9 @@ final class StudyLogSync: ObservableObject {
     }
 
     func disconnect() {
-        guard !busy else { return }
+        guard !busy, client.origin != nil else { return }
         do {
-            try StudyLogKeychain.remove()
+            try StudyLogKeychain.remove(client.storageSuffix)
         } catch {
             status = "トークンを消去できませんでした。端末のロックを解除して再試行してください。"
             return
