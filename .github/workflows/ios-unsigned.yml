@@ -1,6 +1,11 @@
 name: iOS unsigned build
 
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'ios/**'
+      - '.github/workflows/ios-unsigned.yml'
 
 permissions:
   contents: read
@@ -13,6 +18,14 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - name: Verify sync contract without network access
+        shell: bash
+        run: |
+          set -euo pipefail
+          swiftc -swift-version 5 -parse-as-library \
+            ios/ITpassApp/StudyLogClient.swift ios/tests/StudyLogContractSmoke.swift \
+            -o "$RUNNER_TEMP/studylog-contract-smoke"
+          "$RUNNER_TEMP/studylog-contract-smoke"
       - name: Build for iOS Simulator without signing
         shell: bash
         run: |

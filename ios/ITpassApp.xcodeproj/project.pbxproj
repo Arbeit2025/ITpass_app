@@ -15,6 +15,9 @@
 		A10000000000000000000006 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000006 /* Assets.xcassets */; };
 		A10000000000000000000007 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000008 /* PrivacyInfo.xcprivacy */; };
 		A10000000000000000000008 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000009 /* Localizable.xcstrings */; };
+		A10000000000000000000009 /* StudyLogClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000010 /* StudyLogClient.swift */; };
+		A10000000000000000000010 /* StudyLogSync.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000011 /* StudyLogSync.swift */; };
+		A10000000000000000000011 /* StudyLogSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000000000000000000012 /* StudyLogSettingsView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -27,6 +30,9 @@
 		A20000000000000000000007 /* ITpassApp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ITpassApp.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A20000000000000000000008 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		A20000000000000000000009 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
+		A20000000000000000000010 /* StudyLogClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudyLogClient.swift; sourceTree = "<group>"; };
+		A20000000000000000000011 /* StudyLogSync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudyLogSync.swift; sourceTree = "<group>"; };
+		A20000000000000000000012 /* StudyLogSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StudyLogSettingsView.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -58,6 +64,9 @@
 				A20000000000000000000005 /* QuizStore.swift */,
 				A20000000000000000000006 /* Assets.xcassets */,
 				A20000000000000000000008 /* PrivacyInfo.xcprivacy */,
+				A20000000000000000000010 /* StudyLogClient.swift */,
+				A20000000000000000000011 /* StudyLogSync.swift */,
+				A20000000000000000000012 /* StudyLogSettingsView.swift */,
 				A20000000000000000000009 /* Localizable.xcstrings */,
 			);
 			path = ITpassApp;
@@ -147,6 +156,9 @@
 				A10000000000000000000002 /* ContentView.swift in Sources */,
 				A10000000000000000000003 /* Question.swift in Sources */,
 				A10000000000000000000004 /* Questions.swift in Sources */,
+				A10000000000000000000009 /* StudyLogClient.swift in Sources */,
+				A10000000000000000000010 /* StudyLogSync.swift in Sources */,
+				A10000000000000000000011 /* StudyLogSettingsView.swift in Sources */,
 				A10000000000000000000005 /* QuizStore.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
