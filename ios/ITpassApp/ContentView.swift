@@ -60,6 +60,9 @@ enum QuizMode: Equatable {
 @MainActor
 struct ContentView: View {
     @StateObject private var store = QuizStore()
+    @StateObject private var studyLog = StudyLogSync()
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var showStudyLog = false
     @State private var showResetAlert = false
 
     var body: some View {
@@ -73,8 +76,21 @@ struct ContentView: View {
             }
             .navigationTitle("📘 ITパスポート対策")
             .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { showStudyLog = true } label: {
+                        Image(systemName: "gearshape")
+                    }
+                    .accessibilityLabel("設定・Studylog連携")
+                }
+            }
         }
         .environmentObject(store)
+        .environmentObject(studyLog)
+        .sheet(isPresented: $showStudyLog) { StudyLogSettingsView().environmentObject(studyLog) }
+        .task(id: scenePhase) {
+            if scenePhase == .active { await studyLog.syncNow() }
+        }
     }
 
     // MARK: 成績カード
@@ -213,6 +229,7 @@ struct ContentView: View {
 @MainActor
 struct QuizView: View {
     @EnvironmentObject private var store: QuizStore
+    @EnvironmentObject private var studyLog: StudyLogSync
     @Environment(\.dismiss) private var dismiss
 
     let mode: QuizMode
@@ -331,6 +348,7 @@ struct QuizView: View {
             let correct = i == q.answerIndex
             if correct { correctCount += 1 }
             store.record(questionID: q.id, correct: correct)
+            studyLog.record(correct: correct)
         } label: {
             HStack(alignment: .top, spacing: 8) {
                 Text(["ア", "イ", "ウ", "エ"][i])
