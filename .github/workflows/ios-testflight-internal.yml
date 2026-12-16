@@ -42,12 +42,16 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Archive the registered iOS app without local signing
+      - name: Archive the registered iOS app
         shell: bash
         env:
           BUILD_NUMBER: ${{ inputs.build_number }}
           NATIVE_ENABLED: ${{ inputs.enable_native_study_link }}
           NATIVE_PROVISIONED: ${{ vars.NATIVE_STUDY_LINK_PROVISIONED }}
+          ARCHIVE_APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          ARCHIVE_KEY_ID: ${{ inputs.enable_native_study_link && secrets.APPSTORE_API_KEY_ID || '' }}
+          ARCHIVE_KEY_ISSUER: ${{ inputs.enable_native_study_link && secrets.APPSTORE_API_KEY_ISSUER_ID || '' }}
+          ARCHIVE_KEY_P8: ${{ inputs.enable_native_study_link && secrets.APPSTORE_API_KEY_P8 || '' }}
           PILOT_ENABLED: ${{ inputs.enable_studylog_pilot }}
         run: |
           set -euo pipefail
@@ -66,13 +70,30 @@ jobs:
           readonly beta_version='1.0.2'
           pilot_conditions=''
           if [[ "$PILOT_ENABLED" == 'true' ]]; then pilot_conditions='ITPASS_INTERNAL_PILOT'; fi
-          native_args=()
+          native_args=(CODE_SIGNING_ALLOWED=NO)
           if [[ "$NATIVE_ENABLED" == 'true' ]]; then
             if [[ "$NATIVE_PROVISIONED" != 'true' ]]; then
               echo "::error::Verify and provision the same Apple App Group for both apps before requesting a native-link upload."
               exit 1
             fi
             native_args=('OTHER_SWIFT_FLAGS=$(inherited) -D ITPASS_NATIVE_STUDY_LINK' 'CODE_SIGN_ENTITLEMENTS=ITpassApp/NativeStudyLink.entitlements')
+            # A prior unsigned archive exported successfully but lost its requested entitlement.
+            # For native linking, the archive itself must be automatically signed using Xcode.
+            if [[ ! "$ARCHIVE_APPLE_TEAM_ID" =~ ^[A-Z0-9]{10}$ || ! "$ARCHIVE_KEY_ID" =~ ^[A-Z0-9]{10}$ || ! "$ARCHIVE_KEY_ISSUER" =~ ^[[:xdigit:]]{8}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{12}$ || -z "$ARCHIVE_KEY_P8" ]]; then
+              echo "::error::The native archive requires a valid Apple team and the existing App Store Connect credentials."
+              exit 1
+            fi
+            umask 077
+            archive_work="$(mktemp -d "$RUNNER_TEMP/native-archive.XXXXXX")"
+            trap 'rm -rf -- "$archive_work"' EXIT
+            archive_key="$archive_work/AuthKey_${ARCHIVE_KEY_ID}.p8"
+            printf '%s\n' "$ARCHIVE_KEY_P8" > "$archive_key"
+            unset ARCHIVE_KEY_P8
+            native_args+=(
+              "DEVELOPMENT_TEAM=$ARCHIVE_APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic CODE_SIGNING_ALLOWED=YES
+              -allowProvisioningUpdates -authenticationKeyPath "$archive_key"
+              -authenticationKeyID "$ARCHIVE_KEY_ID" -authenticationKeyIssuerID "$ARCHIVE_KEY_ISSUER"
+            )
           fi
           xcodebuild archive \
             "${native_args[@]}" \
@@ -82,13 +103,15 @@ jobs:
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -archivePath "$RUNNER_TEMP/ITpassApp.xcarchive" \
-            CODE_SIGNING_ALLOWED=NO \
             MARKETING_VERSION="$beta_version" \
             SWIFT_ACTIVE_COMPILATION_CONDITIONS="$pilot_conditions" \
             CURRENT_PROJECT_VERSION="$BUILD_NUMBER"
 
           app="$RUNNER_TEMP/ITpassApp.xcarchive/Products/Applications/ITpassApp.app"
           test -x "$app/ITpassApp"
+          if [[ "$NATIVE_ENABLED" == 'true' ]]; then
+            /bin/bash .github/scripts/verify-native-link-signing.sh "$app" "$ARCHIVE_APPLE_TEAM_ID" 'com.arbeit.itpass'
+          fi
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")" = 'com.arbeit.itpass'
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Info.plist")" = "$beta_version"
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleSupportedPlatforms:0' "$app/Info.plist")" = 'iPhoneOS'
@@ -158,19 +181,7 @@ jobs:
             test "${#ipas[@]}" = 1
             unzip -q "${ipas[0]}" -d "$work_dir/verify"
             signed="$work_dir/verify/Payload/ITpassApp.app"
-            codesign -d --entitlements :- "$signed" > "$work_dir/signed-entitlements.plist"
-            security cms -D -i "$signed/embedded.mobileprovision" > "$work_dir/profile.plist"
-            python3 - "$work_dir/signed-entitlements.plist" "$work_dir/profile.plist" "$APPLE_TEAM_ID" <<'PY'
-          import plistlib, sys
-          e = plistlib.load(open(sys.argv[1], "rb"))
-          p = plistlib.load(open(sys.argv[2], "rb"))["Entitlements"]
-          group = "group.com.arbeit.studylog.link"
-          bundle = "com.arbeit.itpass"
-          assert e["application-identifier"] == sys.argv[3] + "." + bundle
-          assert p["application-identifier"] == e["application-identifier"]
-          assert e["com.apple.security.application-groups"] == [group]
-          assert group in p["com.apple.security.application-groups"]
-          PY
+            /bin/bash .github/scripts/verify-native-link-signing.sh "$signed" "$APPLE_TEAM_ID" 'com.arbeit.itpass'
           fi
 
           xcodebuild -exportArchive \
