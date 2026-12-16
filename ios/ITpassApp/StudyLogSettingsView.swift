@@ -4,6 +4,9 @@ import SwiftUI
 struct StudyLogSettingsView: View {
     @EnvironmentObject private var sync: StudyLogSync
     @Environment(\.dismiss) private var dismiss
+#if ITPASS_INTERNAL_PILOT
+    @State private var showPilot = false
+#endif
     @State private var token = ""
     @State private var consent = false
     @State private var showDisconnect = false
@@ -14,8 +17,8 @@ struct StudyLogSettingsView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section("送信されるデータ") {
-                    Text("連携は任意です。接続後の各回答から、正誤・回答時刻・重複を防ぐためのランダムIDだけをStudylogへ送ります。両方のアプリで当日の回答数と正解数、および共通の1日目標を確認できます。")
+                Section("連携先と共有するデータ") {
+                    Text("連携は任意です。Studylog Webとの同期を有効にすると、接続後の各回答の正誤・回答時刻・重複防止用のランダムIDを送信します。当日の回答数・正解数と共通の1日目標を確認でき、目標を変更すると同期先にも反映されます。")
                     Text("問題文・問題ID・選択肢・メモは送信しません。接続前の回答はさかのぼって送りません。")
                 }
                 if sync.linked {
@@ -60,6 +63,12 @@ struct StudyLogSettingsView: View {
                             .disabled(sync.busy || sync.webURL == nil)
                     }
                 }
+#if ITPASS_INTERNAL_PILOT
+                Section("内部テスト") {
+                    Button("試行学習データ") { showPilot = true }
+                    Text("試行演習の記録は自動送信しません。手動でJSONに書き出す場合だけ、正誤、操作の種類と順番、分野、ランダムなIDがファイルに入ります。")
+                }
+#endif
                 if sync.busy { ProgressView() }
                 if !sync.status.isEmpty {
                     Section("連携メッセージ") { Text(sync.status) }
@@ -67,7 +76,7 @@ struct StudyLogSettingsView: View {
             }
             .scrollContentBackground(.hidden)
             .itpassScreenTheme()
-            .navigationTitle("Studylog連携")
+            .navigationTitle("設定と連携")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("閉じる") { dismiss() } }
@@ -94,6 +103,9 @@ struct StudyLogSettingsView: View {
             } message: {
                 Text("この端末のトークンと未送信の回答を消去します。アプリ内の学習履歴と送信済みのStudylogデータは消えません。トークン自体を失効させるにはStudylog Webを使ってください。")
             }
+#if ITPASS_INTERNAL_PILOT
+            .sheet(isPresented: $showPilot) { PilotSettingsView() }
+#endif
             .task { await sync.syncNow() }
         }
     }

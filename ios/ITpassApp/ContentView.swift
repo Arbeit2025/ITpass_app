@@ -78,7 +78,6 @@ struct ContentView: View {
     @State private var showResetAlert = false
 #if ITPASS_INTERNAL_PILOT
     @StateObject private var pilot = PilotCaptureStore()
-    @State private var showPilot = false
 #endif
 
     var body: some View {
@@ -87,9 +86,6 @@ struct ContentView: View {
                 VStack(spacing: 16) {
                     statsCard
                     modeCard
-#if ITPASS_INTERNAL_PILOT
-                    Button("内部テスト：試行学習データ") { showPilot = true }.buttonStyle(.bordered)
-#endif
                 }
                 .padding()
             }
@@ -101,7 +97,7 @@ struct ContentView: View {
                     Button { showStudyLog = true } label: {
                         Image(systemName: "gearshape")
                     }
-                    .accessibilityLabel("設定・Studylog連携")
+                    .accessibilityLabel("設定")
                 }
             }
         }
@@ -109,11 +105,15 @@ struct ContentView: View {
         .environmentObject(studyLog)
 #if ITPASS_INTERNAL_PILOT
         .environmentObject(pilot)
-        .sheet(isPresented: $showPilot) {
-            PilotSettingsView().environmentObject(pilot).environmentObject(store).environmentObject(studyLog)
-        }
 #endif
-        .sheet(isPresented: $showStudyLog) { StudyLogSettingsView().environmentObject(studyLog) }
+        .sheet(isPresented: $showStudyLog) {
+            StudyLogSettingsView()
+                .environmentObject(studyLog)
+                .environmentObject(store)
+#if ITPASS_INTERNAL_PILOT
+                .environmentObject(pilot)
+#endif
+        }
         .task(id: scenePhase) {
             if scenePhase == .active { await studyLog.syncNow() }
         }
