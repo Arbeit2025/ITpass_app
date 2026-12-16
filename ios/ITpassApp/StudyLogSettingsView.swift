@@ -1,5 +1,111 @@
 import SwiftUI
 
+#if ITPASS_NATIVE_STUDY_LINK
+@MainActor
+struct StudyLogSettingsView: View {
+    @EnvironmentObject private var link: NativeStudyLink
+    @Environment(\.dismiss) private var dismiss
+    @State private var showConsent = false
+    @State private var showDisconnect = false
+    @State private var showGoal = false
+    @State private var goalText = ""
+    @State private var errorMessage = ""
+#if ITPASS_INTERNAL_PILOT
+    @State private var showPilot = false
+#endif
+
+    private var validGoal: Int? {
+        guard let value = Int(goalText), (1...200).contains(value) else { return nil }
+        return value
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("連携と共有データ") {
+                    Text("連携は任意です。同じiPhoneのStudylogと連携するには、両方のアプリで許可してください。Web・トークン・インターネット通信は使いません。")
+                    Text("連携後の通常演習から、正誤、回答時刻、重複を防ぐランダムなID、分野をStudylogと共有します。1日の目標問題数は両方のアプリから確認・変更できます。問題文・問題ID・選択肢・メモ・過去の回答は共有しません。")
+                }
+                Section("同じiPhoneのStudylog") {
+                    switch link.state {
+                    case .unavailable:
+                        Text("このビルドでは端末内の連携領域を利用できません。")
+                    case .disabled:
+                        Button {
+                            showConsent = true
+                        } label: {
+                            Label("Studylogを追加", systemImage: "plus")
+                        }
+                    case .waiting:
+                        Text("Studylog側の許可を待っています。同じiPhoneのStudylogを開き、設定からITパスポートとの連携を許可してください。まだ回答は共有しません。")
+                        Button("連携の許可を取り消す", role: .destructive) { showDisconnect = true }
+                    case .connected:
+                        Label("連携中", systemImage: "checkmark.circle")
+                        if let goal = link.dailyGoal {
+                            LabeledContent("共通の1日目標", value: "\(goal) 問")
+                        }
+                        Button("目標を設定") {
+                            goalText = link.dailyGoal.map { String($0) } ?? ""
+                            showGoal = true
+                        }
+                        Button("連携を解除", role: .destructive) { showDisconnect = true }
+                    }
+                    Button("連携状況を更新") { link.refresh() }
+                }
+#if ITPASS_INTERNAL_PILOT
+                Section("内部テスト") {
+                    Button("試行学習データ") { showPilot = true }
+                    Text("試行演習の記録は自動共有しません。手動でJSONに書き出す場合だけ、正誤、操作の種類と順番、分野、ランダムなIDがファイルに入ります。")
+                }
+#endif
+                if !errorMessage.isEmpty {
+                    Section("連携メッセージ") { Text(errorMessage) }
+                }
+            }
+            .scrollContentBackground(.hidden)
+            .itpassScreenTheme()
+            .navigationTitle("設定と連携")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button("閉じる") { dismiss() } } }
+            .confirmationDialog("Studylogとの連携を許可しますか？", isPresented: $showConsent, titleVisibility: .visible) {
+                Button("この端末で許可する") { change { try link.setEnabled(true) } }
+                Button("キャンセル", role: .cancel) {}
+            } message: {
+                Text("両方で許可した後、演習の正誤、回答時刻、ランダムなID、分野と共通の目標問題数をこの端末内で共有します。")
+            }
+            .confirmationDialog("Studylogとの連携の許可を取り消しますか？", isPresented: $showDisconnect, titleVisibility: .visible) {
+                Button("許可を取り消す", role: .destructive) { change { try link.setEnabled(false) } }
+                Button("キャンセル", role: .cancel) {}
+            } message: {
+                Text("これ以降の共有を止めます。このアプリ内の学習履歴は残ります。")
+            }
+            .alert("共通の1日目標", isPresented: $showGoal) {
+                TextField("問題数（1〜200）", text: $goalText).keyboardType(.numberPad)
+                Button("保存") {
+                    if let validGoal { change { try link.setGoal(validGoal) } }
+                }
+                .disabled(validGoal == nil)
+                Button("キャンセル", role: .cancel) {}
+            }
+#if ITPASS_INTERNAL_PILOT
+            .sheet(isPresented: $showPilot) { PilotSettingsView() }
+#endif
+            .onAppear { link.refresh() }
+        }
+    }
+
+    private func change(_ action: () throws -> Void) {
+        do {
+            link.refresh()
+            try action()
+            errorMessage = ""
+        } catch {
+            errorMessage = "連携設定を保存できませんでした。連携状況を更新して、もう一度お試しください。"
+        }
+    }
+}
+#else
+
 @MainActor
 struct StudyLogSettingsView: View {
     @EnvironmentObject private var sync: StudyLogSync
@@ -110,3 +216,4 @@ struct StudyLogSettingsView: View {
         }
     }
 }
+#endif
