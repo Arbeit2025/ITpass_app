@@ -72,13 +72,16 @@ struct ContentView: View {
     @Environment(\.colorScheme) private var colorScheme
     private var palette: ITpassPalette { ITpassPalette(scheme: colorScheme) }
     @StateObject private var store = QuizStore()
+#if ITPASS_NATIVE_STUDY_LINK
+    @StateObject private var nativeStudyLink = NativeStudyLink(role: .itpass)
+#else
     @StateObject private var studyLog = StudyLogSync()
+#endif
     @Environment(\.scenePhase) private var scenePhase
     @State private var showStudyLog = false
     @State private var showResetAlert = false
 #if ITPASS_INTERNAL_PILOT
     @StateObject private var pilot = PilotCaptureStore()
-    @State private var showPilot = false
 #endif
 
     var body: some View {
@@ -87,9 +90,6 @@ struct ContentView: View {
                 VStack(spacing: 16) {
                     statsCard
                     modeCard
-#if ITPASS_INTERNAL_PILOT
-                    Button("内部テスト：試行学習データ") { showPilot = true }.buttonStyle(.bordered)
-#endif
                 }
                 .padding()
             }
@@ -101,21 +101,39 @@ struct ContentView: View {
                     Button { showStudyLog = true } label: {
                         Image(systemName: "gearshape")
                     }
-                    .accessibilityLabel("設定・Studylog連携")
+                    .accessibilityLabel("設定")
                 }
             }
         }
         .environmentObject(store)
+#if ITPASS_NATIVE_STUDY_LINK
+        .environmentObject(nativeStudyLink)
+#else
         .environmentObject(studyLog)
+#endif
 #if ITPASS_INTERNAL_PILOT
         .environmentObject(pilot)
-        .sheet(isPresented: $showPilot) {
-            PilotSettingsView().environmentObject(pilot).environmentObject(store).environmentObject(studyLog)
-        }
 #endif
-        .sheet(isPresented: $showStudyLog) { StudyLogSettingsView().environmentObject(studyLog) }
+        .sheet(isPresented: $showStudyLog) {
+            StudyLogSettingsView()
+#if ITPASS_NATIVE_STUDY_LINK
+                .environmentObject(nativeStudyLink)
+#else
+                .environmentObject(studyLog)
+#endif
+                .environmentObject(store)
+#if ITPASS_INTERNAL_PILOT
+                .environmentObject(pilot)
+#endif
+        }
         .task(id: scenePhase) {
-            if scenePhase == .active { await studyLog.syncNow() }
+            if scenePhase == .active {
+#if ITPASS_NATIVE_STUDY_LINK
+                nativeStudyLink.refresh()
+#else
+                await studyLog.syncNow()
+#endif
+            }
         }
     }
 
@@ -257,7 +275,12 @@ struct QuizView: View {
     @Environment(\.colorScheme) private var colorScheme
     private var palette: ITpassPalette { ITpassPalette(scheme: colorScheme) }
     @EnvironmentObject private var store: QuizStore
+#if ITPASS_NATIVE_STUDY_LINK
+    @EnvironmentObject private var nativeStudyLink: NativeStudyLink
+    @State private var nativeShareFailed = false
+#else
     @EnvironmentObject private var studyLog: StudyLogSync
+#endif
     @Environment(\.dismiss) private var dismiss
 
     let mode: QuizMode
@@ -356,6 +379,13 @@ struct QuizView: View {
                 }
 
                 ProgressView(value: Double(index), total: Double(questions.count))
+#if ITPASS_NATIVE_STUDY_LINK
+                if nativeShareFailed {
+                    Text("一部の回答をStudylogと共有できませんでした。このアプリ内の学習記録は残っています。")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
+#endif
 
                 Text(q.text)
                     .font(.body.weight(.medium))
@@ -417,7 +447,24 @@ struct QuizView: View {
 #endif
             if correct { correctCount += 1 }
             store.record(questionID: q.id, correct: correct)
+#if ITPASS_NATIVE_STUDY_LINK
+            nativeStudyLink.refresh()
+            if nativeStudyLink.state == .connected {
+                let domain: String
+                switch q.category {
+                case .strategy: domain = "strategy"
+                case .management: domain = "management"
+                case .technology: domain = "technology"
+                }
+                do {
+                    try nativeStudyLink.recordAttempt(.init(id: UUID(), at: Date(), isCorrect: correct, domain: domain))
+                } catch {
+                    nativeShareFailed = true
+                }
+            }
+#else
             studyLog.record(correct: correct)
+#endif
         } label: {
             HStack(alignment: .top, spacing: 8) {
                 Text(["ア", "イ", "ウ", "エ"][i])
