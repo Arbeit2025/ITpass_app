@@ -18,6 +18,12 @@ on:
         default: false
         type: boolean
 
+      enable_native_study_link:
+        description: Include Apple-provisioned same-iPhone Studylog and IT Passport linking
+        required: true
+        default: false
+        type: boolean
+
 permissions:
   contents: read
 
@@ -40,6 +46,8 @@ jobs:
         shell: bash
         env:
           BUILD_NUMBER: ${{ inputs.build_number }}
+          NATIVE_ENABLED: ${{ inputs.enable_native_study_link }}
+          NATIVE_PROVISIONED: ${{ vars.NATIVE_STUDY_LINK_PROVISIONED }}
           PILOT_ENABLED: ${{ inputs.enable_studylog_pilot }}
         run: |
           set -euo pipefail
@@ -58,7 +66,16 @@ jobs:
           readonly beta_version='1.0.2'
           pilot_conditions=''
           if [[ "$PILOT_ENABLED" == 'true' ]]; then pilot_conditions='ITPASS_INTERNAL_PILOT'; fi
+          native_args=()
+          if [[ "$NATIVE_ENABLED" == 'true' ]]; then
+            if [[ "$NATIVE_PROVISIONED" != 'true' ]]; then
+              echo "::error::Verify and provision the same Apple App Group for both apps before requesting a native-link upload."
+              exit 1
+            fi
+            native_args=('OTHER_SWIFT_FLAGS=$(inherited) -D ITPASS_NATIVE_STUDY_LINK' 'CODE_SIGN_ENTITLEMENTS=ITpassApp/NativeStudyLink.entitlements')
+          fi
           xcodebuild archive \
+            "${native_args[@]}" \
             -project ios/ITpassApp.xcodeproj \
             -scheme ITpassApp \
             -configuration Release \
@@ -84,6 +101,7 @@ jobs:
       - name: Cloud-sign and upload to internal TestFlight
         shell: bash
         env:
+          NATIVE_ENABLED: ${{ inputs.enable_native_study_link }}
           APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
           APPSTORE_API_KEY_ID: ${{ secrets.APPSTORE_API_KEY_ID }}
           APPSTORE_API_ISSUER_ID: ${{ secrets.APPSTORE_API_ISSUER_ID }}
@@ -125,6 +143,35 @@ jobs:
           </plist>
           PLIST
           plutil -lint "$work_dir/ExportOptions.plist"
+
+          if [[ "$NATIVE_ENABLED" == 'true' ]]; then
+            # Verify the actually signed local export before allowing the existing Apple upload step.
+            cp "$work_dir/ExportOptions.plist" "$work_dir/VerifyOptions.plist"
+            /usr/libexec/PlistBuddy -c 'Set :destination export' "$work_dir/VerifyOptions.plist"
+            xcodebuild -exportArchive \
+              -archivePath "$RUNNER_TEMP/ITpassApp.xcarchive" \
+              -exportPath "$work_dir/verify" -exportOptionsPlist "$work_dir/VerifyOptions.plist" \
+              -allowProvisioningUpdates -authenticationKeyPath "$key" \
+              -authenticationKeyID "$APPSTORE_API_KEY_ID" -authenticationKeyIssuerID "$APPSTORE_API_ISSUER_ID"
+            shopt -s nullglob
+            ipas=("$work_dir/verify/"*.ipa)
+            test "${#ipas[@]}" = 1
+            unzip -q "${ipas[0]}" -d "$work_dir/verify"
+            signed="$work_dir/verify/Payload/ITpassApp.app"
+            codesign -d --entitlements :- "$signed" > "$work_dir/signed-entitlements.plist"
+            security cms -D -i "$signed/embedded.mobileprovision" > "$work_dir/profile.plist"
+            python3 - "$work_dir/signed-entitlements.plist" "$work_dir/profile.plist" "$APPLE_TEAM_ID" <<'PY'
+          import plistlib, sys
+          e = plistlib.load(open(sys.argv[1], "rb"))
+          p = plistlib.load(open(sys.argv[2], "rb"))["Entitlements"]
+          group = "group.com.arbeit.studylog.link"
+          bundle = "com.arbeit.itpass"
+          assert e["application-identifier"] == sys.argv[3] + "." + bundle
+          assert p["application-identifier"] == e["application-identifier"]
+          assert e["com.apple.security.application-groups"] == [group]
+          assert group in p["com.apple.security.application-groups"]
+          PY
+          fi
 
           xcodebuild -exportArchive \
             -archivePath "$RUNNER_TEMP/ITpassApp.xcarchive" \

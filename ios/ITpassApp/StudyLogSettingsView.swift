@@ -23,19 +23,28 @@ struct StudyLogSettingsView: View {
         NavigationStack {
             Form {
                 Section("連携と共有データ") {
-                    Text("連携は任意です。同じiPhoneのStudylogと連携するには、両方のアプリで許可してください。Web・トークン・インターネット通信は使いません。")
+                    Text("連携は任意で、共有するデータは連携先ごとに異なります。同じiPhoneのStudylogと連携するには、両方のアプリで許可してください。Web・トークン・インターネット通信は使いません。")
                     Text("連携後の通常演習から、正誤、回答時刻、重複を防ぐランダムなID、分野をStudylogと共有します。1日の目標問題数は両方のアプリから確認・変更できます。問題文・問題ID・選択肢・メモ・過去の回答は共有しません。")
                 }
                 Section("同じiPhoneのStudylog") {
+                    HStack(spacing: 12) {
+                        Image("SyncStudylogIcon").resizable().scaledToFit()
+                            .frame(width: 42, height: 42).clipShape(RoundedRectangle(cornerRadius: 10))
+                            .accessibilityHidden(true)
+                        Text("Studylog")
+                        Spacer()
+                        if link.state == .disabled {
+                            Button { showConsent = true } label: {
+                                Image(systemName: "plus.circle.fill").font(.title2)
+                            }
+                            .accessibilityLabel("Studylogを追加")
+                        }
+                    }
                     switch link.state {
                     case .unavailable:
                         Text("このビルドでは端末内の連携領域を利用できません。")
                     case .disabled:
-                        Button {
-                            showConsent = true
-                        } label: {
-                            Label("Studylogを追加", systemImage: "plus")
-                        }
+                        Text("＋を押して、このiPhoneのStudylogを追加できます。")
                     case .waiting:
                         Text("Studylog側の許可を待っています。同じiPhoneのStudylogを開き、設定からITパスポートとの連携を許可してください。まだ回答は共有しません。")
                         Button("連携の許可を取り消す", role: .destructive) { showDisconnect = true }

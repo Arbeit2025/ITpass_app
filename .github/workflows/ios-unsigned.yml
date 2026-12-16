@@ -42,6 +42,12 @@ jobs:
             ios/ITpassApp/PilotCapture.swift ios/tests/PilotCaptureSmoke.swift \
             -o "$RUNNER_TEMP/pilot-capture-smoke"
           "$RUNNER_TEMP/pilot-capture-smoke" "ios/tests/fixtures/studylog-itpass-pilot.v1.json"
+      - name: Exercise on-device link contract with synthetic data
+        shell: bash
+        run: |
+          set -euo pipefail
+          swiftc -swift-version 5 -parse-as-library ios/ITpassApp/NativeStudyLink.swift ios/tests/NativeStudyLinkSmoke.swift -o "$RUNNER_TEMP/native-study-link-smoke"
+          "$RUNNER_TEMP/native-study-link-smoke"
       - name: Build for iOS Simulator without signing
         shell: bash
         run: |
@@ -60,15 +66,16 @@ jobs:
           test "$reason" = "CA92.1"
           test -s "$app/Assets.car"
           plutil -extract CFBundleIcons.CFBundlePrimaryIcon xml1 -o /dev/null "$app/Info.plist"
-      - name: Compile opt-in pilot UI in an unsigned simulator build
+      - name: Compile opt-in pilot and native-link UI in an unsigned simulator build
         shell: bash
         run: |
           set -euo pipefail
+          plutil -lint ios/ITpassApp/NativeStudyLink.entitlements
           build_dir="$RUNNER_TEMP/itpass-ios-pilot-unsigned"
           xcodebuild -project ios/ITpassApp.xcodeproj \
             -target ITpassApp -configuration Debug -sdk iphonesimulator \
             CONFIGURATION_BUILD_DIR="$build_dir" CODE_SIGNING_ALLOWED=NO \
-            SWIFT_ACTIVE_COMPILATION_CONDITIONS=ITPASS_INTERNAL_PILOT build
+            'SWIFT_ACTIVE_COMPILATION_CONDITIONS=ITPASS_INTERNAL_PILOT ITPASS_NATIVE_STUDY_LINK' build
           app="$build_dir/ITpassApp.app"
           test -x "$app/ITpassApp"
           test "$(plutil -extract UIUserInterfaceStyle raw "$app/Info.plist")" = "Light"
