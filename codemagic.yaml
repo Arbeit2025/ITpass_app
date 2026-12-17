@@ -18,7 +18,7 @@ workflows:
         APP_SCHEME: ITpassApp
         NATIVE_FLAGS: 'ITPASS_NATIVE_STUDY_LINK ITPASS_INTERNAL_PILOT'
     scripts:
-      - name: Prepare the internal-only signed archive
+      - name: Prepare the App Store eligible signed archive
         script: |
           set -euo pipefail
           cd "$CM_BUILD_DIR"
@@ -33,8 +33,8 @@ workflows:
           trap 'rm -rf -- "$work"' EXIT
           xcode-project use-profiles --archive-method app-store \
             --export-options-plist "$work/ExportOptions.plist" \
-            --custom-export-options='{"testFlightInternalTestingOnly":true,"manageAppVersionAndBuildNumber":false,"destination":"export"}'
-          [[ "$(plutil -extract testFlightInternalTestingOnly raw "$work/ExportOptions.plist")" = true ]]
+            --custom-export-options='{"testFlightInternalTestingOnly":false,"manageAppVersionAndBuildNumber":false,"destination":"export"}'
+          [[ "$(plutil -extract testFlightInternalTestingOnly raw "$work/ExportOptions.plist")" = false ]]
           [[ "$(plutil -extract manageAppVersionAndBuildNumber raw "$work/ExportOptions.plist")" = false ]]
           xcodebuild archive \
             -project "ios/$APP_SCHEME.xcodeproj" -scheme "$APP_SCHEME" -configuration Release \
