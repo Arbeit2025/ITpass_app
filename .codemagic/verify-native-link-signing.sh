@@ -5,7 +5,7 @@ app="$1"
 tmp="$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/native-signing.XXXXXX")"
 trap 'rm -rf -- "$tmp"' EXIT
 codesign --verify --strict "$app"
-codesign -d --entitlements - "$app" > "$tmp/signature.plist"
+codesign -d --entitlements :- "$app" > "$tmp/signature.plist"
 [[ -f "$app/embedded.mobileprovision" ]] || {
   echo "::error::The signed native build has no embedded provisioning profile."
   exit 1
